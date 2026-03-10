@@ -6,6 +6,8 @@ import {
   StateChangeEventPayload,
   CompletedEventPayload,
   ErrorEventPayload,
+  ConfigureOptions,
+  PendingUploadInfo,
 } from "./ExpoVideoUpload.types";
 
 type ExpoVideoUploadEvents = {
@@ -16,15 +18,25 @@ type ExpoVideoUploadEvents = {
 };
 
 declare class ExpoVideoUploadModule extends NativeModule<ExpoVideoUploadEvents> {
+  /**
+   * Configure the upload module. Must be called before startUpload.
+   * @param options - { baseURL: string } - the base URL for your multipart-upload API.
+   */
+  configure(options: ConfigureOptions): Promise<void>;
   startUpload(fileUri: string): Promise<void>;
   pauseUpload(): void;
   resumeUpload(): void;
   abortUpload(): void;
-
-  // addListener(eventName: 'onProgress', listener: (event: ProgressEventPayload) => void): void;
-  // addListener(eventName: 'onStateChange', listener: (event: StateChangeEventPayload) => void): void;
-  // addListener(eventName: 'onCompleted', listener: (event: CompletedEventPayload) => void): void;
-  // addListener(eventName: 'onError', listener: (event: ErrorEventPayload) => void): void;
+  /**
+   * Returns info about a pending upload from a previous session, or null if none.
+   * Call this on app start to detect interrupted uploads.
+   */
+  checkPendingUpload(): Promise<PendingUploadInfo>;
+  /**
+   * Resumes the pending upload that was detected by checkPendingUpload.
+   * Events (onProgress, onStateChange, etc.) will fire as normal.
+   */
+  resumePendingUpload(): Promise<void>;
 }
 
 export default requireNativeModule<ExpoVideoUploadModule>("ExpoVideoUpload");

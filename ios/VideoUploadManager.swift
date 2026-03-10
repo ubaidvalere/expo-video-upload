@@ -27,6 +27,42 @@ final class VideoUploadManager: ChunkUploadManagerDelegate {
     var onStateChange: ((String) -> Void)?
     var onCompleted: ((String) -> Void)?
     var onError: ((String) -> Void)?
+
+    func configure(baseURL: String) {
+        Task { await service.configure(baseURL: baseURL) }
+    }
+
+    // MARK: - Pending Upload
+
+    /// Returns info about a persisted upload if one exists and the file is still present.
+    func checkPendingUpload() -> [String: Any]? {
+        guard let data = UserDefaults.standard.data(forKey: Self.persistenceKey),
+              let state = try? JSONDecoder().decode(PersistedUploadState.self, from: data) else {
+            return nil
+        }
+        guard FileManager.default.fileExists(atPath: state.stableFilePath) else {
+            clearPersistedState()
+            return nil
+        }
+        return [
+            "uploadId": state.uploadId,
+            "fileKey": state.fileKey,
+            "fileName": state.fileName,
+            "fileSize": state.fileSize,
+            "totalChunks": state.totalChunks,
+            "completedChunks": state.completedChunks,
+            "progress": state.progressValue
+        ]
+    }
+
+    /// Resumes a previously persisted upload after app restart.
+    func resumePendingUpload() {
+        guard uploadId != nil else {
+            onError?("No pending upload found")
+            return
+        }
+        resumeUpload()
+    }
     
     private static let persistenceKey = "expo.modules.videoupload.persistedState"
     
@@ -39,7 +75,9 @@ final class VideoUploadManager: ChunkUploadManagerDelegate {
     
     init() {
         manager.delegate = self
-        loadPersistedState()
+        // State is restored on demand via checkPendingUpload() / resumePendingUpload()
+        // so that callbacks are guaranteed to be wired up before events fire.
+        restoreStateVariables()
     }
     
     func startUpload(fileUri: String) {
@@ -310,6 +348,7 @@ final class VideoUploadManager: ChunkUploadManagerDelegate {
     }
     
     private func reset() {
+        cleanupAllTempFiles()
         cleanupStableFile()
         clearPersistedState()
         progress = 0
@@ -323,6 +362,8 @@ final class VideoUploadManager: ChunkUploadManagerDelegate {
         collectedETags.removeAll()
         bytesSentPerChunk.removeAll()
         bytesExpectedPerChunk.removeAll()
+        // Recreate session so the next upload gets clean delegate callbacks
+        manager.cancelAll()
     }
     
     private func getMimeType(for url: URL) -> String {
@@ -359,7 +400,9 @@ final class VideoUploadManager: ChunkUploadManagerDelegate {
         }
     }
 
-    private func loadPersistedState() {
+    /// Restores state variables from persistence without firing any events.
+    /// Called from init() so state is available before callbacks are wired.
+    private func restoreStateVariables() {
         guard let data = UserDefaults.standard.data(forKey: Self.persistenceKey),
               let state = try? JSONDecoder().decode(PersistedUploadState.self, from: data) else { return }
 
@@ -389,9 +432,6 @@ final class VideoUploadManager: ChunkUploadManagerDelegate {
             guard let intKey = Int(key) else { return nil }
             return (intKey, value)
         })
-
-        onStateChange?("paused")
-        onProgress?(progress)
     }
 
     private func clearPersistedState() {

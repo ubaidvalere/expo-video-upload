@@ -24,18 +24,33 @@ final class ChunkUploadManager: NSObject {
 
     weak var delegate: ChunkUploadManagerDelegate?
 
-    private static let sessionIdentifier = "expo.modules.videoupload.background.chunks"
+    private static let sessionBaseIdentifier = "expo.modules.videoupload.background.chunks"
 
-    private lazy var session: URLSession = {
-        let config = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
+    private var session: URLSession!
+
+    private var activeTasks: [Int: URLSessionUploadTask] = []
+    private var responseData: [Int: Data] = []
+    private var httpResponses: [Int: HTTPURLResponse] = []
+
+    override init() {
+        super.init()
+        recreateSession()
+    }
+
+    /// Invalidates current session and creates a fresh one with a unique identifier.
+    /// This is required between uploads so the background session does not carry
+    /// stale state that prevents delegate callbacks from firing.
+    func recreateSession() {
+        session?.invalidateAndCancel()
+        activeTasks.removeAll()
+        responseData.removeAll()
+        httpResponses.removeAll()
+        let uniqueId = "\(Self.sessionBaseIdentifier).\(UUID().uuidString)"
+        let config = URLSessionConfiguration.background(withIdentifier: uniqueId)
         config.isDiscretionary = false
         config.sessionSendsLaunchEvents = true
-        return URLSession(configuration: config, delegate: self, delegateQueue: nil)
-    }()
-
-    private var activeTasks: [Int: URLSessionUploadTask] = [:]
-    private var responseData: [Int: Data] = [:]
-    private var httpResponses: [Int: HTTPURLResponse] = [:]
+        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+    }
 
     // MARK: - Start Uploading Chunks
 
@@ -81,10 +96,9 @@ final class ChunkUploadManager: NSObject {
     // MARK: - Cancel All
 
     func cancelAll() {
-        activeTasks.values.forEach { $0.cancel() }
-        activeTasks.removeAll()
-        responseData.removeAll()
-        httpResponses.removeAll()
+        // Invalidate the whole session so background tasks are torn down cleanly.
+        // recreateSession() will build a fresh session for the next upload.
+        recreateSession()
     }
 
     // MARK: - Helpers

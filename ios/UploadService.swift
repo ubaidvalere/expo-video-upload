@@ -18,13 +18,21 @@ enum UploadServiceError: LocalizedError {
 
 actor UploadService {
 
-    static let baseURL = "https://s3-multipart-upload-apis.onrender.com"
+    private var baseURL: String
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
         return URLSession(configuration: config)
     }()
+
+    init(baseURL: String = "") {
+        self.baseURL = baseURL
+    }
+
+    func configure(baseURL: String) {
+        self.baseURL = baseURL
+    }
 
     // MARK: - Multipart Init
 
@@ -62,7 +70,10 @@ actor UploadService {
     // MARK: - Helpers
 
     private func makeURL(_ path: String) throws -> URL {
-        guard let url = URL(string: Self.baseURL + path) else {
+        guard !baseURL.isEmpty else {
+            throw UploadServiceError.invalidURL
+        }
+        guard let url = URL(string: baseURL + path) else {
             throw UploadServiceError.invalidURL
         }
         return url

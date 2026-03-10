@@ -38,6 +38,12 @@ public class ExpoVideoUploadModule: Module {
       manager.startUpload(fileUri: fileUri)
     }
 
+    AsyncFunction("configure") { (options: [String: String]) in
+      if let baseURL = options["baseURL"] {
+        manager.configure(baseURL: baseURL)
+      }
+    }
+
     Function("pauseUpload") {
       manager.pauseUpload()
     }
@@ -48,6 +54,14 @@ public class ExpoVideoUploadModule: Module {
 
     Function("abortUpload") {
       manager.abortUpload()
+    }
+
+    Function("checkPendingUpload") -> [String: Any]? {
+      manager.checkPendingUpload()
+    }
+
+    Function("resumePendingUpload") {
+      manager.resumePendingUpload()
     }
   }
 }
