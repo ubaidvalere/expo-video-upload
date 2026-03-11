@@ -56,7 +56,7 @@ public class ExpoVideoUploadModule: Module {
       manager.abortUpload()
     }
 
-    Function("checkPendingUpload") -> [String: Any]? {
+    Function("checkPendingUpload") {
       manager.checkPendingUpload()
     }
 
