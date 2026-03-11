@@ -28,9 +28,9 @@ final class ChunkUploadManager: NSObject {
 
     private var session: URLSession!
 
-    private var activeTasks: [Int: URLSessionUploadTask] = []
-    private var responseData: [Int: Data] = []
-    private var httpResponses: [Int: HTTPURLResponse] = []
+    private var activeTasks: [Int: URLSessionUploadTask] = [:]
+    private var responseData: [Int: Data] = [:]
+    private var httpResponses: [Int: HTTPURLResponse] = [:]
 
     override init() {
         super.init()
